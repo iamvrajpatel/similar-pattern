@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block content %}
+<h1 class="h3 mb-3">Historical Downloader</h1>
+<section class="tool-panel">
+  {{ ui.controls() }}
+  <div class="row g-3 mt-1">
+    <div class="col-12 col-md-4"><label class="form-label">Start</label><input id="start" type="datetime-local" class="form-control"></div>
+    <div class="col-12 col-md-4"><label class="form-label">End</label><input id="end" type="datetime-local" class="form-control"></div>
+    <div class="col-12 col-md-4 d-flex align-items-end"><label class="form-check"><input id="incremental" type="checkbox" class="form-check-input"> Incremental resume</label></div>
+  </div>
+  <button class="btn btn-primary mt-3" onclick="downloadCandles()">Download</button>
+</section>
+<section class="result-panel mt-4"><pre id="output" class="code-output mb-0"></pre></section>
+{% endblock %}
+

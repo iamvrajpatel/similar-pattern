@@ -1,0 +1,40 @@
+app:
+  name: "Pattern Find"
+  environment: "development"
+  log_level: "INFO"
+database:
+  url: "sqlite:///./pattern_find.local.db"
+qdrant:
+  url: "http://localhost:6333"
+  collection_prefix: "pattern_find"
+  timeout_seconds: 2
+binance:
+  base_url: "https://fapi.binance.com"
+  request_timeout_seconds: 20
+  max_limit: 1500
+  max_retries: 5
+  retry_base_seconds: 0.5
+research:
+  symbols: ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"]
+  timeframes: ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w"]
+  window_sizes: [32, 64, 96, 128, 256]
+  future_horizons: [5, 10, 20, 50, 100]
+  default_symbol: "BTCUSDT"
+  default_timeframe: "1h"
+embedding:
+  model: "temporal_cnn"
+  dimension: 128
+  batch_size: 256
+  checkpoint_path: null
+similarity:
+  metric: "cosine"
+  top_k: 25
+  min_similarity: null
+exports:
+  folder: "exports"
+  image_width: 1600
+  image_height: 1000
+runtime:
+  device: "cpu"
+  thread_count: 4
+  use_gpu: false

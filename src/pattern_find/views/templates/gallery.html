@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h3 mb-0">Pattern Gallery</h1>
+  <button class="btn btn-outline-secondary" onclick="loadGallery()">Refresh</button>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-3">
+    <select id="gallerySort" class="form-select" onchange="renderGalleryGroups()">
+      <option value="similarity">Sort by similarity</option>
+      <option value="profit">Sort by profit</option>
+      <option value="loss">Sort by loss</option>
+      <option value="date">Sort by date</option>
+    </select>
+  </div>
+  <div class="col-12 col-md-3"><input id="galleryTimeframeFilter" class="form-control" placeholder="Filter by timeframe" oninput="renderGalleryGroups()"></div>
+  <div class="col-12 col-md-3"><input id="galleryRegimeFilter" class="form-control" placeholder="Filter by regime" oninput="renderGalleryGroups()"></div>
+</div>
+<section id="galleryGrid" class="gallery-grid"></section>
+<pre id="output" class="visually-hidden"></pre>
+{% endblock %}

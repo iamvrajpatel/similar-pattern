@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h3 mb-3">Vector Database</h1>
+<section class="tool-panel">
+  <button class="btn btn-outline-secondary" onclick="refreshStats()">Refresh Metadata Counts</button>
+</section>
+<section class="mt-4">
+  {% import "components.html" as ui %}
+  {{ ui.stats() }}
+</section>
+<section class="result-panel mt-4"><pre id="output" class="code-output mb-0"></pre></section>
+{% endblock %}
+

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h3 mb-3">Probability Analysis</h1>
+<section class="tool-panel">
+  <label class="form-check"><input id="monte_carlo" type="checkbox" class="form-check-input"> Monte Carlo from retrieved outcomes</label>
+  <button class="btn btn-warning mt-3" onclick="analyzeLastSearch()">Analyze Last Search</button>
+</section>
+<section class="row g-3 mt-1">
+  <div class="col-6 col-md-3"><div class="metric"><span>Probability Up</span><strong id="analysis-probability_up">0</strong></div></div>
+  <div class="col-6 col-md-3"><div class="metric"><span>Probability Down</span><strong id="analysis-probability_down">0</strong></div></div>
+  <div class="col-6 col-md-3"><div class="metric"><span>Expected Return</span><strong id="analysis-expected_return">0</strong></div></div>
+  <div class="col-6 col-md-3"><div class="metric"><span>Win Rate</span><strong id="analysis-win_rate">0</strong></div></div>
+</section>
+<section class="result-panel mt-4"><canvas id="returnsChart"></canvas></section>
+<section class="result-panel mt-4"><pre id="output" class="code-output mb-0"></pre></section>
+{% endblock %}
+

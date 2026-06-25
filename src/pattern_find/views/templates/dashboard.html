@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h3 mb-0">Dashboard</h1>
+  <button class="btn btn-outline-secondary" onclick="refreshStats()">Refresh</button>
+</div>
+{{ ui.stats() }}
+<section class="tool-panel mt-4">
+  {{ ui.controls() }}
+  {{ ui.search_controls() }}
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <button class="btn btn-primary" onclick="generateWindows()">Generate Windows</button>
+    <button class="btn btn-success" onclick="embedWindows()">Generate Embeddings</button>
+    <button class="btn btn-dark" onclick="runSearch()">Run Similarity Search</button>
+    <button class="btn btn-warning" onclick="analyzeLastSearch()">Analyze Probabilities</button>
+  </div>
+</section>
+<section class="result-panel mt-4">
+  <pre id="output" class="code-output mb-0"></pre>
+</section>
+{% endblock %}
+

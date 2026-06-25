@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block content %}
+<h1 class="h3 mb-3">Embedding Generator</h1>
+<section class="tool-panel">
+  {{ ui.controls() }}
+  <div class="row g-3 mt-1">
+    <div class="col-6 col-md-2"><label class="form-label">Metric</label><select id="distance_metric" class="form-select"><option value="cosine">Cosine</option><option value="euclidean">Euclidean</option><option value="inner_product">Inner Product</option></select></div>
+    <div class="col-6 col-md-2"><label class="form-label">Batch</label><input id="batch_size" class="form-control" type="number" value="256"></div>
+  </div>
+  <button class="btn btn-success mt-3" onclick="embedWindows()">Generate Embeddings</button>
+</section>
+<section class="result-panel mt-4"><pre id="output" class="code-output mb-0"></pre></section>
+{% endblock %}
+
