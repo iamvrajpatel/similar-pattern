@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 from sqlalchemy import Select, func, select
@@ -41,6 +42,17 @@ def conflict_update_statement(
     if dialect_name == "sqlite":
         return statement.on_conflict_do_update(index_elements=index_elements, set_=set_)
     return statement.on_conflict_do_update(constraint=constraint, set_=set_)
+
+
+def chunk_size_for_upsert(session: AsyncSession, column_count: int) -> int:
+    dialect_name = session.get_bind().dialect.name
+    parameter_budget = 900 if dialect_name == "sqlite" else 30000
+    return max(1, parameter_budget // max(1, column_count))
+
+
+def chunked_rows(rows: list[dict[str, Any]], chunk_size: int) -> Iterator[list[dict[str, Any]]]:
+    for index in range(0, len(rows), chunk_size):
+        yield rows[index : index + chunk_size]
 
 
 class ReferenceRepository:
@@ -90,28 +102,29 @@ class CandleRepository:
         if not candles:
             return 0
         rows = [dict(row, symbol_id=symbol_id, timeframe_id=timeframe_id) for row in candles]
-        statement = dialect_insert(self.session, CandleModel).values(rows)
-        update_columns = {
-            "close_time": statement.excluded.close_time,
-            "open": statement.excluded.open,
-            "high": statement.excluded.high,
-            "low": statement.excluded.low,
-            "close": statement.excluded.close,
-            "volume": statement.excluded.volume,
-            "quote_volume": statement.excluded.quote_volume,
-            "trade_count": statement.excluded.trade_count,
-            "taker_buy_base_volume": statement.excluded.taker_buy_base_volume,
-            "taker_buy_quote_volume": statement.excluded.taker_buy_quote_volume,
-        }
-        await self.session.execute(
-            conflict_update_statement(
-                self.session,
-                statement,
-                "uq_candle_identity",
-                ["symbol_id", "timeframe_id", "open_time"],
-                set_=update_columns,
+        for batch in chunked_rows(rows, chunk_size_for_upsert(self.session, len(rows[0]))):
+            statement = dialect_insert(self.session, CandleModel).values(batch)
+            update_columns = {
+                "close_time": statement.excluded.close_time,
+                "open": statement.excluded.open,
+                "high": statement.excluded.high,
+                "low": statement.excluded.low,
+                "close": statement.excluded.close,
+                "volume": statement.excluded.volume,
+                "quote_volume": statement.excluded.quote_volume,
+                "trade_count": statement.excluded.trade_count,
+                "taker_buy_base_volume": statement.excluded.taker_buy_base_volume,
+                "taker_buy_quote_volume": statement.excluded.taker_buy_quote_volume,
+            }
+            await self.session.execute(
+                conflict_update_statement(
+                    self.session,
+                    statement,
+                    "uq_candle_identity",
+                    ["symbol_id", "timeframe_id", "open_time"],
+                    set_=update_columns,
+                )
             )
-        )
         return len(rows)
 
     async def range_bounds(self, symbol_id: int, timeframe_id: int) -> tuple[datetime | None, datetime | None]:
@@ -145,6 +158,49 @@ class CandleRepository:
         result = await self.session.scalars(statement)
         return list(result)
 
+    async def iter_for_range_chunks(
+        self,
+        symbol_id: int,
+        timeframe_id: int,
+        chunk_size: int,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> AsyncIterator[list[CandleModel]]:
+        cursor = start
+        resumed = False
+        while True:
+            statement: Select[tuple[CandleModel]] = select(CandleModel).where(
+                CandleModel.symbol_id == symbol_id,
+                CandleModel.timeframe_id == timeframe_id,
+            )
+            if cursor:
+                comparator = CandleModel.open_time > cursor if resumed else CandleModel.open_time >= cursor
+                statement = statement.where(comparator)
+            if end:
+                statement = statement.where(CandleModel.open_time <= end)
+            statement = statement.order_by(CandleModel.open_time).limit(chunk_size)
+            result = await self.session.scalars(statement)
+            chunk = list(result)
+            if not chunk:
+                break
+            yield chunk
+            cursor = chunk[-1].open_time
+            resumed = True
+            if len(chunk) < chunk_size:
+                break
+
+    async def list_latest(self, symbol_id: int, timeframe_id: int, limit: int) -> list[CandleModel]:
+        result = await self.session.scalars(
+            select(CandleModel)
+            .where(
+                CandleModel.symbol_id == symbol_id,
+                CandleModel.timeframe_id == timeframe_id,
+            )
+            .order_by(CandleModel.open_time.desc())
+            .limit(limit)
+        )
+        return list(reversed(list(result)))
+
     async def detect_gaps(self, symbol_id: int, timeframe_id: int, timeframe_seconds: int) -> list[dict[str, datetime]]:
         candles = await self.list_for_range(symbol_id, timeframe_id)
         gaps: list[dict[str, datetime]] = []
@@ -169,21 +225,22 @@ class WindowRepository:
         if not windows:
             return 0
         rows = [dict(row, symbol_id=symbol_id, timeframe_id=timeframe_id) for row in windows]
-        statement = dialect_insert(self.session, WindowModel).values(rows)
-        await self.session.execute(
-            conflict_update_statement(
-                self.session,
-                statement,
-                "uq_window_identity",
-                ["symbol_id", "timeframe_id", "window_size", "future_horizon", "window_start"],
-                set_={
-                    "future_end": statement.excluded.future_end,
-                    "features": statement.excluded.features,
-                    "outcomes": statement.excluded.outcomes,
-                    "regime": statement.excluded.regime,
-                },
+        for batch in chunked_rows(rows, chunk_size_for_upsert(self.session, len(rows[0]))):
+            statement = dialect_insert(self.session, WindowModel).values(batch)
+            await self.session.execute(
+                conflict_update_statement(
+                    self.session,
+                    statement,
+                    "uq_window_identity",
+                    ["symbol_id", "timeframe_id", "window_size", "future_horizon", "window_start"],
+                    set_={
+                        "future_end": statement.excluded.future_end,
+                        "features": statement.excluded.features,
+                        "outcomes": statement.excluded.outcomes,
+                        "regime": statement.excluded.regime,
+                    },
+                )
             )
-        )
         return len(rows)
 
     async def list_unembedded(
@@ -254,20 +311,21 @@ class EmbeddingRepository:
             }
             for row in rows
         ]
-        statement = dialect_insert(self.session, EmbeddingModel.__table__).values(storage_rows)
-        await self.session.execute(
-            conflict_update_statement(
-                self.session,
-                statement,
-                "uq_embedding_identity",
-                ["window_id", "model_name", "dimension"],
-                set_={
-                    "qdrant_collection": statement.excluded.qdrant_collection,
-                    "qdrant_point_id": statement.excluded.qdrant_point_id,
-                    "metadata": statement.excluded["metadata"],
-                },
+        for batch in chunked_rows(storage_rows, chunk_size_for_upsert(self.session, len(storage_rows[0]))):
+            statement = dialect_insert(self.session, EmbeddingModel.__table__).values(batch)
+            await self.session.execute(
+                conflict_update_statement(
+                    self.session,
+                    statement,
+                    "uq_embedding_identity",
+                    ["window_id", "model_name", "dimension"],
+                    set_={
+                        "qdrant_collection": statement.excluded.qdrant_collection,
+                        "qdrant_point_id": statement.excluded.qdrant_point_id,
+                        "metadata": statement.excluded["metadata"],
+                    },
+                )
             )
-        )
         return len(rows)
 
 

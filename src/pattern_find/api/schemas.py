@@ -14,6 +14,31 @@ SUPPORTED_WINDOW_SIZES = {32, 64, 96, 128, 256}
 SUPPORTED_FUTURE_HORIZONS = {5, 10, 20, 50, 100}
 SUPPORTED_TOP_K = {10, 25, 50, 100, 500}
 SUPPORTED_EMBEDDING_MODELS = {"temporal_cnn"}
+CLEANUP_TARGETS = {
+    "candles",
+    "windows",
+    "embeddings",
+    "vectors",
+    "images",
+    "searches",
+    "analyses",
+    "sessions",
+    "research",
+    "all",
+}
+
+CleanupTarget = Literal[
+    "candles",
+    "windows",
+    "embeddings",
+    "vectors",
+    "images",
+    "searches",
+    "analyses",
+    "sessions",
+    "research",
+    "all",
+]
 
 
 class StrictApiModel(BaseModel):
@@ -125,6 +150,10 @@ class SearchRequest(StrictApiModel):
         return value
 
 
+class ForecastRequest(SearchRequest):
+    pass
+
+
 class AnalyzeRequest(StrictApiModel):
     matches: list[dict[str, Any]]
     search_result_id: int | None = None
@@ -140,6 +169,20 @@ class ExportRequest(StrictApiModel):
     similarity_score: float | None = None
     future_return: float | None = None
     search_result_id: int | None = None
+
+
+class CleanupRequest(BaseModel):
+    target: CleanupTarget
+    confirm: str
+    delete_files: bool = True
+    delete_qdrant: bool = True
+
+    @field_validator("confirm")
+    @classmethod
+    def validate_confirm(cls, value: str) -> str:
+        if value != "DELETE":
+            raise ValueError('confirm must equal "DELETE"')
+        return value
 
 
 class ApiResponse(BaseModel):

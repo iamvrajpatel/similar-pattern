@@ -10,7 +10,7 @@ from pattern_find.application.downloader import HistoricalDownloader
 from pattern_find.application.embeddings import EncoderFactory
 from pattern_find.application.export import ImageExportService
 from pattern_find.application.features import FeatureEngineeringService
-from pattern_find.application.pipeline import EmbeddingPipeline, SearchPipeline, WindowPipeline
+from pattern_find.application.pipeline import EmbeddingPipeline, ForecastPipeline, SearchPipeline, WindowPipeline
 from pattern_find.infrastructure.binance import BinanceFuturesClient
 from pattern_find.infrastructure.config import Settings
 from pattern_find.infrastructure.vector_store import QdrantVectorStore
@@ -47,7 +47,8 @@ def get_vector_store(request: Request) -> QdrantVectorStore:
 
 
 def get_window_pipeline(request: Request) -> WindowPipeline:
-    return WindowPipeline(FeatureEngineeringService())
+    settings: Settings = request.app.state.settings
+    return WindowPipeline(FeatureEngineeringService(), settings.research.window_candle_chunk_size)
 
 
 def get_embedding_pipeline(request: Request) -> EmbeddingPipeline:
@@ -67,6 +68,18 @@ def get_search_pipeline(request: Request) -> SearchPipeline:
         encoder_factory=EncoderFactory(settings.embedding, settings.runtime),
         vector_store=request.app.state.vector_store,
         export_service=ImageExportService(settings.exports),
+        default_metric=settings.similarity.metric,
+    )
+
+
+def get_forecast_pipeline(request: Request) -> ForecastPipeline:
+    settings: Settings = request.app.state.settings
+    return ForecastPipeline(
+        feature_service=FeatureEngineeringService(),
+        encoder_factory=EncoderFactory(settings.embedding, settings.runtime),
+        vector_store=request.app.state.vector_store,
+        export_service=ImageExportService(settings.exports),
+        analysis_service=ProbabilisticAnalysisService(),
         default_metric=settings.similarity.metric,
     )
 

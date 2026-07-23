@@ -47,6 +47,7 @@ class BinanceSettings(BaseModel):
     base_url: str = "https://fapi.binance.com"
     request_timeout_seconds: float = 20
     max_limit: int = 1500
+    download_persist_batch_size: int | None = None
     max_retries: int = 5
     retry_base_seconds: float = 0.5
 
@@ -57,6 +58,13 @@ class BinanceSettings(BaseModel):
             raise ValueError("Binance futures kline limit must be between 1 and 1500")
         return value
 
+    @field_validator("download_persist_batch_size")
+    @classmethod
+    def validate_download_persist_batch_size(cls, value: int | None) -> int | None:
+        if value is not None and value < 1:
+            raise ValueError("download_persist_batch_size must be positive")
+        return value
+
 
 class ResearchSettings(BaseModel):
     symbols: list[str] = Field(default_factory=lambda: ["BTCUSDT"])
@@ -65,6 +73,7 @@ class ResearchSettings(BaseModel):
     future_horizons: list[int] = Field(default_factory=lambda: [20])
     default_symbol: str = "BTCUSDT"
     default_timeframe: str = "1h"
+    window_candle_chunk_size: int = 5000
 
     @field_validator("timeframes")
     @classmethod
@@ -73,6 +82,13 @@ class ResearchSettings(BaseModel):
         if unsupported:
             raise ValueError(f"Unsupported Binance intervals: {unsupported}")
         return values
+
+    @field_validator("window_candle_chunk_size")
+    @classmethod
+    def validate_window_candle_chunk_size(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("window_candle_chunk_size must be positive")
+        return value
 
 
 class EmbeddingSettings(BaseModel):

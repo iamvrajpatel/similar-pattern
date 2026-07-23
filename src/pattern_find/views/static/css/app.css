@@ -36,6 +36,10 @@ body {
   padding: 16px;
 }
 
+.cleanup-panel {
+  border-color: #f0b7b2;
+}
+
 .result-panel {
   padding: 16px;
   min-height: 180px;

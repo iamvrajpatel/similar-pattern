@@ -20,7 +20,8 @@ async function handleResponse(response) {
     payload = JSON.parse(text);
   }
   if (!response.ok) {
-    throw new Error(payload.detail || response.statusText);
+    const detail = payload.detail || payload.error || response.statusText;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
   }
   return payload;
 }
@@ -230,6 +231,38 @@ async function runSearch() {
   });
 }
 
+async function runForecast() {
+  return withLoader("Running current-window forecast...", async () => {
+    const body = formBody();
+    body.window_size = Number(byId("window_size").value);
+    body.future_horizon = Number(byId("future_horizon").value);
+    body.embedding_model = byId("embedding_model")?.value || null;
+    body.distance_metric = byId("distance_metric")?.value || "cosine";
+    body.top_k = Number(byId("top_k")?.value || 25);
+    body.min_similarity = byId("min_similarity")?.value ? Number(byId("min_similarity").value) : null;
+    body.regime_filter = regimeFilter();
+    const forecast = await api.post("/api/forecast", body);
+    writeJson("output", forecast);
+    renderForecast(forecast);
+    rememberSearch({
+      search_id: forecast.search_id,
+      query_window_id: null,
+      results: forecast.matches || [],
+      parameters: {
+        mode: "current_forecast",
+        symbol: forecast.symbol,
+        timeframe: forecast.timeframe,
+        future_horizon: forecast.future_horizon
+      }
+    });
+    showToast(
+      "success",
+      "Forecast complete",
+      `${forecast.matches?.length ?? 0} matches analyzed, ${forecast.images?.length ?? 0} images exported.`
+    );
+  });
+}
+
 async function analyzeLastSearch() {
   return withLoader("Analyzing retrieved outcomes...", async () => {
     const search = await resolveLastSearch();
@@ -244,6 +277,24 @@ async function analyzeLastSearch() {
     writeJson("output", analysis);
     renderAnalysis(analysis);
     showToast("success", "Analysis complete", "Probability statistics are ready.");
+  });
+}
+
+function renderForecast(payload) {
+  const forecast = payload.forecast || {};
+  const values = {
+    direction_bias: forecast.direction_bias || "n/a",
+    probability_up: formatNumber(forecast.probability_up),
+    probability_down: formatNumber(forecast.probability_down),
+    expected_return_pct: formatNumber(forecast.expected_return_pct),
+    expected_move_points: formatNumber(forecast.expected_move_points, 2),
+    expected_risk_reward: formatNumber(forecast.expected_risk_reward, 2),
+    expected_upside_points: formatNumber(forecast.expected_upside_points, 2),
+    expected_downside_points: formatNumber(forecast.expected_downside_points, 2)
+  };
+  Object.entries(values).forEach(([key, value]) => {
+    const node = byId(`forecast-${key}`);
+    if (node) node.textContent = value;
   });
 }
 
@@ -398,6 +449,39 @@ async function loadSettings() {
     const settings = await api.get("/api/settings");
     writeJson("output", settings);
     showToast("success", "Settings loaded", "Configuration is visible in the output panel.");
+  });
+}
+
+async function runCleanup() {
+  const body = {
+    target: byId("cleanupTarget")?.value || "images",
+    confirm: byId("cleanupConfirm")?.value || "",
+    delete_files: byId("cleanupDeleteFiles")?.checked ?? true,
+    delete_qdrant: byId("cleanupDeleteQdrant")?.checked ?? true
+  };
+  if (body.confirm !== "DELETE") {
+    const error = {error: 'Type DELETE in the confirmation field before cleanup.'};
+    writeJson("output", error);
+    showToast("error", "Cleanup blocked", error.error);
+    return null;
+  }
+  return withLoader("Running cleanup...", async () => {
+    let result;
+    try {
+      result = await api.post("/api/settings/cleanup", body);
+    } catch (error) {
+      if (!String(errorMessage(error)).includes("Not Found")) {
+        throw error;
+      }
+      result = await api.post("/api/cleanup", body);
+    }
+    writeJson("output", result);
+    byId("cleanupConfirm").value = "";
+    await refreshStats();
+    const deleted = Object.entries(result.deleted || {})
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(", ");
+    showToast("success", "Cleanup complete", deleted || "No database rows matched the selected target.");
   });
 }
 

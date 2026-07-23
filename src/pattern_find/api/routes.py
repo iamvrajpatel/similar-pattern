@@ -13,28 +13,34 @@ from pattern_find.api.dependencies import (
     get_downloader,
     get_embedding_pipeline,
     get_export_service,
+    get_forecast_pipeline,
     get_search_pipeline,
     get_session,
     get_settings,
+    get_vector_store,
     get_window_pipeline,
 )
 from pattern_find.api.schemas import (
     AnalyzeRequest,
+    CleanupRequest,
     DownloadRequest,
     EmbedRequest,
     ExportRequest,
+    ForecastRequest,
     GenerateWindowsRequest,
     SearchRequest,
 )
 from pattern_find.application.analysis import ProbabilisticAnalysisService
+from pattern_find.application.cleanup import CleanupService
 from pattern_find.application.downloader import HistoricalDownloader
 from pattern_find.application.embeddings import EncoderFactory
 from pattern_find.application.export import ImageExportService
-from pattern_find.application.pipeline import EmbeddingPipeline, SearchPipeline, WindowPipeline, candles_to_frame
+from pattern_find.application.pipeline import EmbeddingPipeline, ForecastPipeline, SearchPipeline, WindowPipeline, candles_to_frame
 from pattern_find.domain.exceptions import NotFoundError, ValidationError
 from pattern_find.infrastructure.config import SUPPORTED_TIMEFRAMES, Settings
 from pattern_find.infrastructure.models import SimilaritySearchResultModel
 from pattern_find.infrastructure.repositories import CandleRepository, ReferenceRepository, ResearchRepository, WindowRepository
+from pattern_find.infrastructure.vector_store import QdrantVectorStore
 
 router = APIRouter(prefix="/api")
 
@@ -102,6 +108,26 @@ async def search(
     pipeline: SearchPipeline = Depends(get_search_pipeline),
 ) -> dict[str, Any]:
     return await pipeline.search(
+        session,
+        request.symbol,
+        request.timeframe,
+        request.window_size,
+        request.future_horizon,
+        request.top_k,
+        request.embedding_model,
+        request.distance_metric,
+        request.regime_filter,
+        request.min_similarity,
+    )
+
+
+@router.post("/forecast")
+async def forecast(
+    request: ForecastRequest,
+    session: AsyncSession = Depends(get_session),
+    pipeline: ForecastPipeline = Depends(get_forecast_pipeline),
+) -> dict[str, Any]:
+    return await pipeline.forecast(
         session,
         request.symbol,
         request.timeframe,
@@ -235,6 +261,23 @@ async def statistics(session: AsyncSession = Depends(get_session)) -> dict[str, 
 @router.get("/settings")
 async def settings(settings_obj: Settings = Depends(get_settings)) -> dict[str, Any]:
     return settings_obj.model_dump()
+
+
+@router.post("/cleanup")
+@router.post("/settings/cleanup")
+async def cleanup_settings(
+    request: CleanupRequest,
+    session: AsyncSession = Depends(get_session),
+    settings_obj: Settings = Depends(get_settings),
+    vector_store: QdrantVectorStore = Depends(get_vector_store),
+) -> dict[str, Any]:
+    service = CleanupService(settings_obj, vector_store)
+    return await service.cleanup(
+        session,
+        request.target,
+        delete_files=request.delete_files,
+        delete_qdrant=request.delete_qdrant,
+    )
 
 
 @router.get("/models")

@@ -13,11 +13,21 @@
     <button class="btn btn-primary" onclick="generateWindows()">Generate Windows</button>
     <button class="btn btn-success" onclick="embedWindows()">Generate Embeddings</button>
     <button class="btn btn-dark" onclick="runSearch()">Run Similarity Search</button>
+    <button class="btn btn-info" onclick="runForecast()">Run Current Forecast</button>
     <button class="btn btn-warning" onclick="analyzeLastSearch()">Analyze Probabilities</button>
   </div>
+</section>
+<section class="row g-3 mt-1" id="forecastSummary">
+  <div class="col-6 col-md-2"><div class="metric"><span>Bias</span><strong id="forecast-direction_bias">n/a</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Up Prob</span><strong id="forecast-probability_up">0</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Down Prob</span><strong id="forecast-probability_down">0</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Move %</span><strong id="forecast-expected_return_pct">0</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Move Points</span><strong id="forecast-expected_move_points">0</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Risk/Reward</span><strong id="forecast-expected_risk_reward">0</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Upside Points</span><strong id="forecast-expected_upside_points">0</strong></div></div>
+  <div class="col-6 col-md-2"><div class="metric"><span>Downside Points</span><strong id="forecast-expected_downside_points">0</strong></div></div>
 </section>
 <section class="result-panel mt-4">
   <pre id="output" class="code-output mb-0"></pre>
 </section>
 {% endblock %}
-

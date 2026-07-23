@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -90,23 +91,34 @@ class BinanceFuturesClient:
         start_time: datetime,
         end_time: datetime | None = None,
     ) -> list[dict[str, Any]]:
+        candles: list[dict[str, Any]] = []
+        async for batch in self.iter_kline_batches(symbol, interval, start_time, end_time):
+            candles.extend(batch)
+        return candles
+
+    async def iter_kline_batches(
+        self,
+        symbol: str,
+        interval: str,
+        start_time: datetime,
+        end_time: datetime | None = None,
+    ) -> AsyncIterator[list[dict[str, Any]]]:
         start_time = ensure_utc(start_time)
         end_time = ensure_utc(end_time) if end_time else datetime.now(tz=UTC)
         interval_ms = interval_to_milliseconds(interval)
+        limit = min(self.settings.download_persist_batch_size or self.settings.max_limit, self.settings.max_limit)
         cursor = start_time
-        candles: list[dict[str, Any]] = []
         while cursor <= end_time:
-            batch = await self.fetch_klines(symbol, interval, cursor, end_time, self.settings.max_limit)
+            batch = await self.fetch_klines(symbol, interval, cursor, end_time, limit)
             if not batch:
                 break
-            candles.extend(batch)
+            yield batch
             next_open = batch[-1]["open_time"] + timedelta(milliseconds=interval_ms)
             if next_open <= cursor:
                 break
             cursor = next_open
-            if len(batch) < self.settings.max_limit:
+            if len(batch) < limit:
                 break
-        return candles
 
     @staticmethod
     def _parse_kline(item: list[Any]) -> dict[str, Any]:

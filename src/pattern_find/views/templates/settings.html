@@ -4,5 +4,49 @@
 <section class="tool-panel">
   <button class="btn btn-outline-secondary" onclick="loadSettings()">Load Settings</button>
 </section>
+
+<section class="tool-panel mt-4 cleanup-panel">
+  <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+    <div>
+      <h2 class="h5 mb-1 text-danger">Cleanup</h2>
+      <p class="text-muted mb-0">Delete selected research data. This action only runs after typing DELETE.</p>
+    </div>
+  </div>
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label for="cleanupTarget" class="form-label">Target</label>
+      <select id="cleanupTarget" class="form-select">
+        <option value="images">Exported images</option>
+        <option value="analyses">Analyses</option>
+        <option value="searches">Searches and analyses</option>
+        <option value="embeddings">Embedding metadata and vectors</option>
+        <option value="vectors">Qdrant vector collections</option>
+        <option value="windows">Generated windows</option>
+        <option value="candles">Downloaded candles</option>
+        <option value="sessions">Research sessions</option>
+        <option value="research">Research data, keep candles</option>
+        <option value="all">All research data</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label for="cleanupConfirm" class="form-label">Confirmation</label>
+      <input id="cleanupConfirm" class="form-control" placeholder="Type DELETE">
+    </div>
+    <div class="col-md-3">
+      <div class="form-check">
+        <input id="cleanupDeleteFiles" class="form-check-input" type="checkbox" checked>
+        <label class="form-check-label" for="cleanupDeleteFiles">Delete image files</label>
+      </div>
+      <div class="form-check mt-2">
+        <input id="cleanupDeleteQdrant" class="form-check-input" type="checkbox" checked>
+        <label class="form-check-label" for="cleanupDeleteQdrant">Delete Qdrant collections</label>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <button class="btn btn-danger w-100" onclick="runCleanup()">Run Cleanup</button>
+    </div>
+  </div>
+</section>
+
 <section class="result-panel mt-4"><pre id="output" class="code-output mb-0"></pre></section>
 {% endblock %}

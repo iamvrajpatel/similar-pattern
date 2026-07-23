@@ -42,6 +42,20 @@ class QdrantVectorStore:
     async def require_available(self) -> None:
         await self._ensure_reachable()
 
+    async def delete_prefixed_collections(self) -> list[str]:
+        await self._ensure_reachable()
+        try:
+            collections = await self.client.get_collections()
+            names = [collection.name for collection in collections.collections]
+            selected = [name for name in names if name.startswith(self.settings.collection_prefix)]
+            for name in selected:
+                await self.client.delete_collection(collection_name=name)
+        except (ResponseHandlingException, UnexpectedResponse) as exc:
+            raise ExternalServiceError(
+                self._qdrant_error_message(exc)
+            ) from exc
+        return selected
+
     async def ensure_collection(self, collection: str, dimension: int, metric: str) -> None:
         await self._ensure_reachable()
         try:
